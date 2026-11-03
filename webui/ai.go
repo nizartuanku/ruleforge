@@ -287,6 +287,10 @@ func (s *Server) handleExplainIssue(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	exp, err := s.AI.Client.Explain(r.Context(), packet)
+	if aiclient.IsRejected(err) {
+		writeJSON(w, 200, explainResponse{Available: false, Reason: "AI Assist withheld this explanation: the model's answer was not grounded in the conversion result. The conversion result is unaffected."})
+		return
+	}
 	if err != nil {
 		writeJSON(w, 200, explainResponse{Available: false, Reason: "The AI Assist sidecar did not answer. The conversion result is unaffected."})
 		return
