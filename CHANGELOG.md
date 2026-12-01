@@ -1,8 +1,9 @@
 # Changelog
 
-## Unreleased
+## 0.1.6 — 2026-12-02
 
 - **New licence keys start with `HXW1-`.** Keys issued before November 2026 start with `SNTL1-`; they carry the same signed payload and stay valid in this and every later release, with no action needed. Surrounding spaces or a trailing newline from copy-paste no longer make a key unreadable.
+- **Fix: the dashboard and `/api/meta` report the real version.** Release binaries up to 0.1.5 reported `0.1.0`, because the release build did not stamp the version from the tag. The release workflow now passes it at link time.
 
 ## 0.1.5 — 2026-11-03
 

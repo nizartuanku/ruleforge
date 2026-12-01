@@ -44,7 +44,7 @@ jobs:
           mkdir -p dist/pkg
           CGO_ENABLED=1 go build -trimpath \
             -tags 'netgo osusergo sqlite_omit_load_extension' \
-            -ldflags '-s -w -linkmode external -extldflags "-static"' \
+            -ldflags "-s -w -X main.version=${version} -linkmode external -extldflags -static" \
             -o "dist/pkg/${BIN}" "${CMD}"
           cp README.md dist/pkg/
           cp "${LICENSE_SRC}" "dist/pkg/${LICENSE_DST}"
