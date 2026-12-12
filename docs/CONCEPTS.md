@@ -52,8 +52,8 @@ After: you have a target config, two documents, and a short list of things you m
 Two complete sample reports are at github.com/nizartuanku/ruleforge/docs/samples, public, no email gate.
 If after that you want to try it on your own config:
 ```
-curl -LO https://github.com/nizartuanku/ruleforge/releases/latest/download/ruleforge-free-0.1.6-linux-amd64.tar.gz
-curl -LO https://github.com/nizartuanku/ruleforge/releases/latest/download/SHA256SUMS
+curl -LO https://github.com/nizartuanku/ruleforge/releases/download/v0.1.6/ruleforge-free-0.1.6-linux-amd64.tar.gz
+curl -LO https://github.com/nizartuanku/ruleforge/releases/download/v0.1.6/SHA256SUMS
 sha256sum -c SHA256SUMS
 tar xzf ruleforge-free-0.1.6-linux-amd64.tar.gz && ./ruleforge
 ```
