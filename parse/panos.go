@@ -600,6 +600,7 @@ var panSecKeywords = map[string]bool{
 	"disabled": true, "description": true, "profile-setting": true, "source-user": true,
 	"tag": true, "group-tag": true, "rule-type": true, "negate-source": true,
 	"negate-destination": true, "log-setting": true, "source-hip": true, "destination-hip": true,
+	"schedule": true,
 }
 
 var panNATKeywords = map[string]bool{
@@ -698,6 +699,10 @@ func (p *panParser) secRuleField(x *fwir.Context, r *fwir.Rule, t []string, raw 
 	case "source-user":
 		if tokAt(vals, 0) != "any" {
 			x.AddCaptured(fwir.CapUserID, r.Name, "User-ID condition on rule "+r.Name, raw)
+		}
+	case "schedule":
+		if v := tokAt(vals, 0); v != "" && v != "none" {
+			x.AddCaptured(fwir.CapOther, r.Name, "schedule "+v+" on rule — verify manually", raw)
 		}
 	case "tag", "group-tag", "rule-type", "negate-source", "negate-destination", "log-setting":
 		// cosmetic / advanced; negate flagged:

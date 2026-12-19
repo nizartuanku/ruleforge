@@ -3,6 +3,7 @@ package parse
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/nizartuanku/ruleforge/fwir"
@@ -338,4 +339,26 @@ func ifNames(x *fwir.Context) []string {
 		out = append(out, i.Name)
 	}
 	return out
+}
+
+// Regression: "schedule" was not a security-rule keyword, so in
+// "service any schedule nightly" the schedule name was read as a service.
+func TestPANOSScheduleIsNotAService(t *testing.T) {
+	cfg, err := Parse(fwir.VendorPANOS, []Input{{Name: "s", Content: "set rulebase security rules R from a to b source any destination any service any schedule nightly action allow\n"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := cfg.Contexts[0].Rules[0]
+	if len(r.Services) != 0 {
+		t.Fatalf("services = %v, want none (any)", r.Services)
+	}
+	found := false
+	for _, c := range cfg.Contexts[0].Captured {
+		if c.Name == "R" && strings.Contains(c.Detail, "schedule nightly") {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("schedule not captured: %+v", cfg.Contexts[0].Captured)
+	}
 }
