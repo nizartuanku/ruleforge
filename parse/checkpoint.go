@@ -409,6 +409,12 @@ func (cp *cpState) accessRule(x *fwir.Context, o map[string]any) {
 		r.Services = append(r.Services, fwir.SvcRef(s))
 	}
 	r.Desc = str(o["comments"])
+	// Raw keeps the rule object as exported, so downstream consumers (the
+	// RuleHawk auditor) can read match columns the IR does not model — time,
+	// install-on, VPN, content, the exact action name — without re-parsing.
+	if b, err := json.Marshal(o); err == nil {
+		r.Raw = string(b)
+	}
 	if b, ok := o["source-negate"].(bool); ok && b {
 		x.AddCaptured(fwir.CapOther, r.Name, "source-negate on rule — invert manually", "rule "+r.Name)
 	}
