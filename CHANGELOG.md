@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Fixed
+- PAN-OS: `schedule` is now a security-rule field. In `service any schedule nightly` the schedule name used to be read as a service; it is now captured on the rule for manual review. Regression test added.
+
+### Changed
+- Check Point: each access rule keeps its exported JSON object in the parser's internal `Raw` field, so tools built on the shared parser (RuleHawk 0.2.0) can read the time, VPN, content, install-on and action columns. RuleForge's own output is unchanged.
+
 ### Documentation
 - `docs/CONCEPTS.md`: the download commands now point at the `v0.1.6` release tag instead of `releases/latest`. A versioned file name behind `latest` returns 404 as soon as the next release ships; the pinned link and its `SHA256SUMS` keep working.
 
