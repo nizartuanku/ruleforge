@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Docs: the README now warns about a known issue in every release up to 0.1.7. For Cisco ASA and FTD sources, a service object or service group written after the destination is lost, and the converted rule allows every port. FortiGate service groups can also lose members.
+
 ## 0.1.7 — 2026-12-23
 
 ### Fixed

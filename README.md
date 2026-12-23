@@ -12,6 +12,16 @@ Every vendor's migration tool converts one direction: into that vendor. Cisco's 
 | Fortinet FortiGate | CLI config | FortiOS CLI (central NAT) | VDOMs |
 | Check Point | Gaia clish + mgmt_cli JSON | `mgmt_cli` script + Gaia script | policy packages |
 
+> **Known issue in every release up to 0.1.7, Cisco ASA and FTD sources: check the service of each converted rule before you deploy.**
+> When a source rule names its ports with an object after the destination, for example
+> `access-list OUT extended permit tcp any object MAIL object-group MAIL-PORTS`, the ports are lost.
+> The converted rule allows every port (`service any` on PAN-OS, all TCP or UDP ports on the other targets)
+> and is reported as converted. Rules that write the port directly (`eq 443`, `range 1000 2000`), and rules
+> that put the service group in the protocol position, are not affected. On FortiGate targets, service groups
+> can also be written without some or all of their members; the process report marks those groups *partial*.
+> To find the rules concerned, search the source for `access-list` lines that end in `object-group <name>` or
+> `object <name>` after the destination, and set their service by hand.
+
 ## The pipeline
 
 **Deep Analysis → Full Mapping → Convert → Full Review.**
