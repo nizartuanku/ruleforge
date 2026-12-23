@@ -291,6 +291,15 @@ func genFortiGate(x *fwir.Context, m *Mapping) *Result {
 			}
 		}
 	}
+	// and the groups: a literal member (tcp/587) needs its helper service here
+	// too, or the group below is written without that member
+	for _, g := range x.Objects.SvcGroups {
+		for _, mm := range g.Members {
+			if s := fwir.SvcRef(mm); classifySvc(ix, s) == svcLiteral {
+				ensureSvc(s)
+			}
+		}
+	}
 	w("end")
 	w("")
 

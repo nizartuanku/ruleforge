@@ -692,6 +692,14 @@ func parseASAACL(toks []string, raw string) (fwir.Rule, bool) {
 	i = di
 	dstPort, i3 := parseASAACLPort(toks, i)
 	i = i3
+	// "permit tcp any host X object-group PORTS" (or "object SVC"): the ports
+	// are a named service after the destination. It narrows the rule, so losing
+	// it would open every port of the protocol.
+	if dstPort == "" && svcNamed == "" && svcProto != "icmp" && svcProto != "icmp6" &&
+		(tok(toks, i) == "object-group" || tok(toks, i) == "object") {
+		svcNamed = tok(toks, i+1)
+		i += 2
+	}
 	// trailing: icmp type, log, inactive, time-range
 	for i < len(toks) {
 		switch toks[i] {
