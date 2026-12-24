@@ -16,11 +16,16 @@ Every vendor's migration tool converts one direction: into that vendor. Cisco's 
 > When a source rule names its ports with an object after the destination, for example
 > `access-list OUT extended permit tcp any object MAIL object-group MAIL-PORTS`, the ports are lost.
 > The converted rule allows every port (`service any` on PAN-OS, all TCP or UDP ports on the other targets)
-> and is reported as converted. Rules that write the port directly (`eq 443`, `range 1000 2000`), and rules
+> and is reported as converted. Rules that write the destination port directly (`eq 443`, `range 1000 2000`), and rules
 > that put the service group in the protocol position, are not affected. On FortiGate targets, service groups
 > can also be written without some or all of their members; the process report marks those groups *partial*.
 > To find the rules concerned, search the source for `access-list` lines that end in `object-group <name>` or
 > `object <name>` after the destination, and set their service by hand.
+>
+> Four more conditions of a source rule are not carried over, and the rule is still reported as converted: a
+> source port (`any eq 53`), `neq` on a port (it becomes every port), the ICMP type, which PAN-OS targets do
+> mark *partial*, and `time-range`, whose name is only kept in the description. On PAN-OS, `permit tcp` with
+> no port becomes `service any`, which also allows UDP. Compare each of these rules with its source line.
 
 ## The pipeline
 

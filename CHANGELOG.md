@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Docs: the README now warns about a known issue in every release up to 0.1.7. For Cisco ASA and FTD sources, a service object or service group written after the destination is lost, and the converted rule allows every port. FortiGate service groups can also lose members.
+- Docs: the same README note now also lists source ports, `neq`, ICMP types and `time-range` in Cisco ASA and FTD rules, and PAN-OS `service any` for a plain `permit tcp`. They widen the converted rule without a mark in every release up to 0.1.7.
 
 ## 0.1.7 — 2026-12-23
 
