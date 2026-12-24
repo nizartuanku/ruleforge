@@ -129,12 +129,13 @@ type NetObject struct {
 
 // SvcObject is a named service object.
 type SvcObject struct {
-	Name     string `json:"name"`
-	Proto    string `json:"proto"`             // tcp | udp | tcp-udp | icmp | ip | sctp | <number>
-	Port     string `json:"port,omitempty"`    // dst port: "80", "1000-2000", "" = any
-	SrcPort  string `json:"srcport,omitempty"` //
-	ICMPType string `json:"icmp_type,omitempty"`
-	Desc     string `json:"desc,omitempty"`
+	Name     string   `json:"name"`
+	Proto    string   `json:"proto"`             // tcp | udp | tcp-udp | icmp | ip | sctp | <number>
+	Port     string   `json:"port,omitempty"`    // dst port: "80", "1000-2000", "" = any
+	SrcPort  string   `json:"srcport,omitempty"` //
+	ICMPType string   `json:"icmp_type,omitempty"`
+	Desc     string   `json:"desc,omitempty"`
+	Review   []string `json:"review,omitempty"` // see Rule.Review
 }
 
 // Group is a named group of object names (network or service).
@@ -142,6 +143,7 @@ type Group struct {
 	Name    string   `json:"name"`
 	Members []string `json:"members"` // names of objects/groups, or literals
 	Desc    string   `json:"desc,omitempty"`
+	Review  []string `json:"review,omitempty"` // see Rule.Review
 }
 
 // Ref is a reference in a rule/NAT: either the name of an object/group in the
@@ -168,6 +170,7 @@ type Rule struct {
 	Log      bool     `json:"log,omitempty"`
 	Enabled  bool     `json:"enabled"`
 	Desc     string   `json:"desc,omitempty"`
+	Review   []string `json:"review,omitempty"` // source conditions this model could not keep; the rule is never "converted"
 	Raw      string   `json:"-"`
 }
 

@@ -129,6 +129,10 @@ func genFTD(x *fwir.Context, m *Mapping) *Result {
 			detail = "IP-protocol service — verify protocol mapping in FMC"
 			status = StPartial
 		}
+		if s.SrcPort != "" {
+			status = worst(status, StPartial)
+			detail = strings.TrimSpace(detail + " source port " + s.SrcPort + " is not carried over — VERIFY")
+		}
 		res.Items = append(res.Items, Item{Category: "service", Name: s.Name, Status: status, Detail: detail})
 	}
 	litPort := map[string]string{}

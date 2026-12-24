@@ -24,8 +24,14 @@ func genPANOS(x *fwir.Context, m *Mapping) *Result {
 	helperSvcs := map[string]bool{}
 	ensureSvc := func(s fwir.SvcRef) (string, bool) {
 		proto, port, ok := s.SplitSvcLiteral()
-		if !ok || port == "" {
+		if !ok {
 			return "", false
+		}
+		if port == "" { // "tcp" alone is every TCP port, not every service
+			if proto != "tcp" && proto != "udp" && proto != "sctp" {
+				return "", false
+			}
+			port = "0-65535"
 		}
 		if proto == "tcp-udp" {
 			proto = "tcp" // second proto noted by caller

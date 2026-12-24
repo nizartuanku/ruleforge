@@ -490,8 +490,14 @@ func parseASAObjectService(x *fwir.Context, name string, body []string) {
 				switch t[j] {
 				case "destination":
 					obj.Port = parseASAPortSpec(t, j+1)
+					if tok(t, j+1) == "neq" {
+						obj.Review = append(obj.Review, "destination port "+joinFrom(t, j+1)+" cannot be written as one port range; every port matches")
+					}
 				case "source":
 					obj.SrcPort = parseASAPortSpec(t, j+1)
+					if tok(t, j+1) == "neq" {
+						obj.Review = append(obj.Review, "source port "+tok(t, j+1)+" "+tok(t, j+2)+" is not kept; every source port matches")
+					}
 				}
 			}
 			if obj.Proto == "icmp" && len(t) >= 3 && t[2] != "destination" && t[2] != "source" {
@@ -525,7 +531,7 @@ func parseASAPortSpec(t []string, i int) string {
 			return fmt.Sprintf("0-%d", n-1)
 		}
 	case "neq":
-		return "" // cannot express; caller keeps any and the review flags it
+		return "" // the caller handles neq
 	}
 	return ""
 }
@@ -610,8 +616,11 @@ func parseASAObjectGroup(x *fwir.Context, toks []string, body []string, header s
 				if pr == "" {
 					pr = "tcp"
 				}
-				lit := string(fwir.SvcLiteral(pr, port))
-				g.Members = append(g.Members, lit)
+				if tok(t, 1) == "neq" {
+					g.Members = append(g.Members, svcExcept(pr, tok(t, 2))...)
+				} else {
+					g.Members = append(g.Members, string(fwir.SvcLiteral(pr, port)))
+				}
 				n++
 			case "service-object":
 				switch {
@@ -619,11 +628,25 @@ func parseASAObjectGroup(x *fwir.Context, toks []string, body []string, header s
 					g.Members = append(g.Members, tok(t, 2))
 				default:
 					pr := tok(t, 1)
-					port := ""
+					port, except := "", ""
 					for j := 2; j < len(t); j++ {
-						if t[j] == "destination" {
+						switch t[j] {
+						case "destination":
 							port = parseASAPortSpec(t, j+1)
+							if tok(t, j+1) == "neq" {
+								except = tok(t, j+2)
+							}
+						case "source":
+							g.Review = append(g.Review, "source port of \""+strings.Join(t, " ")+"\" is not kept; every source port matches")
 						}
+					}
+					if (pr == "icmp" || pr == "icmp6") && len(t) > 2 {
+						g.Review = append(g.Review, "ICMP type of \""+strings.Join(t, " ")+"\" is not kept; every ICMP type matches")
+					}
+					if except != "" {
+						g.Members = append(g.Members, svcExcept(pr, except)...)
+						n++
+						continue
 					}
 					if port == "" && len(t) >= 4 && t[2] == "eq" { // service-object tcp eq 80 (short form)
 						port = svcPortNum(t[3])
@@ -645,6 +668,25 @@ func parseASAObjectGroup(x *fwir.Context, toks []string, body []string, header s
 	default:
 		x.Unparsed = append(x.Unparsed, header)
 	}
+}
+
+// svcExcept writes "every port but this one" as the ranges around it, which is
+// exact. An unknown port name yields the name itself, which no target resolves,
+// so the group is reported instead of opened.
+func svcExcept(proto, port string) []string {
+	p := svcPortNum(port)
+	n, err := strconv.Atoi(p)
+	if err != nil {
+		return []string{proto + "-neq-" + port}
+	}
+	var out []string
+	if n > 1 {
+		out = append(out, string(fwir.SvcLiteral(proto, fmt.Sprintf("1-%d", n-1))))
+	}
+	if n < 65535 {
+		out = append(out, string(fwir.SvcLiteral(proto, fmt.Sprintf("%d-65535", n+1))))
+	}
+	return out
 }
 
 // parseASAACL parses one extended access-list entry into an IR rule.
@@ -683,7 +725,10 @@ func parseASAACL(toks []string, raw string) (fwir.Rule, bool) {
 		return r, false
 	}
 	i = si
-	srcPort, i2 := parseASAACLPort(toks, i)
+	_, i2 := parseASAACLPort(toks, i)
+	if i2 > i {
+		r.Review = append(r.Review, "source port \""+strings.Join(toks[i:min(i2, len(toks))], " ")+"\" is not kept; the converted rule matches every source port")
+	}
 	i = i2
 	dst, di, ok := parseASAAddr(toks, i)
 	if !ok {
@@ -691,6 +736,10 @@ func parseASAACL(toks []string, raw string) (fwir.Rule, bool) {
 	}
 	i = di
 	dstPort, i3 := parseASAACLPort(toks, i)
+	var except []string
+	if tok(toks, i) == "neq" {
+		except = svcExcept(svcProto, tok(toks, i+1))
+	}
 	i = i3
 	// "permit tcp any host X object-group PORTS" (or "object SVC"): the ports
 	// are a named service after the destination. It narrows the rule, so losing
@@ -715,13 +764,20 @@ func parseASAACL(toks []string, raw string) (fwir.Rule, bool) {
 			i++
 		case "time-range":
 			r.Desc = strings.TrimSpace(r.Desc + " [time-range " + tok(toks, i+1) + "]")
+			r.Review = append(r.Review, "time-range \""+tok(toks, i+1)+"\" is not kept; the converted rule applies at all times")
 			i += 2
 		default:
-			if svcProto == "icmp" && dstPort == "" {
-				// icmp type keyword
+			if (svcProto == "icmp" || svcProto == "icmp6") && dstPort == "" {
+				// icmp type keyword, or an icmp-type object-group
+				r.Review = append(r.Review, "ICMP type \""+toks[i]+"\" is not kept; the converted rule matches every ICMP type")
+				if toks[i] == "object-group" {
+					r.Review[len(r.Review)-1] = "ICMP type group \"" + tok(toks, i+1) + "\" is not kept; the converted rule matches every ICMP type"
+					i++
+				}
 				i++
 				continue
 			}
+			r.Review = append(r.Review, "\""+toks[i]+"\" was not understood")
 			i++
 		}
 	}
@@ -734,13 +790,16 @@ func parseASAACL(toks []string, raw string) (fwir.Rule, bool) {
 	switch {
 	case svcNamed != "":
 		r.Services = []fwir.SvcRef{fwir.SvcRef(svcNamed)}
+	case len(except) > 0:
+		for _, s := range except {
+			r.Services = append(r.Services, fwir.SvcRef(s))
+		}
 	default:
 		svc := fwir.SvcLiteral(svcProto, dstPort)
 		if !svc.IsAny() {
 			r.Services = []fwir.SvcRef{svc}
 		}
 	}
-	_ = srcPort // source ports are rare; surfaced via raw when present
 	return r, true
 }
 
@@ -787,7 +846,7 @@ func parseASAACLPort(toks []string, i int) (string, int) {
 		}
 		return "", i + 2
 	case "neq":
-		return "", i + 2 // inexpressible: widened to any (flagged in review)
+		return "", i + 2 // the caller writes it as the two ranges around the port
 	}
 	return "", i
 }

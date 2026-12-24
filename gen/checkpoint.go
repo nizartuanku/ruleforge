@@ -177,6 +177,10 @@ func genCheckPoint(x *fwir.Context, m *Mapping) *Result {
 			status, detail = StPartial, "IP-protocol service — verify protocol number"
 		}
 		wm("%s", l)
+		if s.SrcPort != "" {
+			status = worst(status, StPartial)
+			detail = strings.TrimSpace(detail + " source port " + s.SrcPort + " is not carried over — VERIFY")
+		}
 		res.Items = append(res.Items, Item{Category: "service", Name: s.Name, Status: status, Detail: detail, Output: l})
 	}
 	ensureSvc := func(s fwir.SvcRef) (string, bool) {

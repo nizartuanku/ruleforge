@@ -72,6 +72,14 @@ type Result struct {
 
 // Generate renders one context for the target vendor.
 func Generate(target string, ctx *fwir.Context, m *Mapping) (*Result, error) {
+	res, err := generate(target, ctx, m)
+	if err == nil {
+		applyReview(ctx, res)
+	}
+	return res, err
+}
+
+func generate(target string, ctx *fwir.Context, m *Mapping) (*Result, error) {
 	switch target {
 	case fwir.VendorASA:
 		return genASA(ctx, m), nil
@@ -85,6 +93,74 @@ func Generate(target string, ctx *fwir.Context, m *Mapping) (*Result, error) {
 		return genCheckPoint(ctx, m), nil
 	}
 	return nil, fmt.Errorf("unsupported target vendor %q", target)
+}
+
+// applyReview marks every element whose source carried a condition the model
+// could not keep (a source port, an ICMP type) as partial, for all targets
+// alike, and every rule that uses such a service. Without it a rule wider than
+// its source would be reported as converted.
+func applyReview(x *fwir.Context, res *Result) {
+	ix := x.Objects.Index()
+	flag := func(it *Item, notes []string) {
+		if len(notes) == 0 {
+			return
+		}
+		it.Status = worst(it.Status, StPartial)
+		d := strings.Join(notes, "; ") + " — VERIFY"
+		if it.Detail != "" {
+			d = it.Detail + "; " + d
+		}
+		it.Detail = d
+	}
+	// services with notes, found through nested groups
+	var tainted func(name string, seen map[string]bool) bool
+	tainted = func(name string, seen map[string]bool) bool {
+		if seen[name] {
+			return false
+		}
+		seen[name] = true
+		if s := ix.Svc(name); s != nil {
+			return len(s.Review) > 0
+		}
+		if g := ix.SvcGroup(name); g != nil {
+			if len(g.Review) > 0 {
+				return true
+			}
+			for _, m := range g.Members {
+				if tainted(m, seen) {
+					return true
+				}
+			}
+		}
+		return false
+	}
+	rule := 0
+	for i := range res.Items {
+		it := &res.Items[i]
+		switch it.Category {
+		case "service":
+			if s := ix.Svc(it.Name); s != nil {
+				flag(it, s.Review)
+			}
+		case "group":
+			if g := ix.SvcGroup(it.Name); g != nil {
+				flag(it, g.Review)
+			}
+		case "rule": // every generator emits exactly one rule item per rule, in order
+			if rule >= len(x.Rules) {
+				continue
+			}
+			r := x.Rules[rule]
+			rule++
+			notes := append([]string{}, r.Review...)
+			for _, s := range r.Services {
+				if tainted(string(s), map[string]bool{}) {
+					notes = append(notes, "service "+string(s)+" is wider than its source")
+				}
+			}
+			flag(it, notes)
+		}
+	}
 }
 
 // ---- naming ----
