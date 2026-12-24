@@ -233,7 +233,7 @@ func genFortiGate(x *fwir.Context, m *Mapping) *Result {
 			lines = append(lines, "        set protocol IP")
 		default:
 			lines = append(lines, "        set protocol IP")
-			lines = append(lines, "        set protocol-number "+s.Proto)
+			lines = append(lines, "        set protocol-number "+ipProtoNum(s.Proto))
 			detail = "protocol " + s.Proto + " mapped by number — verify"
 		}
 		if s.SrcPort != "" {
@@ -277,8 +277,11 @@ func genFortiGate(x *fwir.Context, m *Mapping) *Result {
 			def = fmt.Sprintf("    edit %q\n        set tcp-portrange %s\n        set udp-portrange %s\n    next", name, orDef(port, "1-65535"), orDef(port, "1-65535"))
 		case "icmp":
 			def = fmt.Sprintf("    edit %q\n        set protocol ICMP\n    next", name)
+		case "sctp":
+			def = fmt.Sprintf("    edit %q\n        set protocol TCP/UDP/SCTP\n        set sctp-portrange %s\n    next", name, orDef(port, "1-65535"))
 		default:
-			def = fmt.Sprintf("    edit %q\n        set protocol IP\n    next", name)
+			// without a protocol number this service would match all of IP
+			def = fmt.Sprintf("    edit %q\n        set protocol IP\n        set protocol-number %s\n    next", name, ipProtoNum(proto))
 		}
 		w("%s", def)
 		return name, true

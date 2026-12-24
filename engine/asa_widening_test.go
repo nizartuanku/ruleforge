@@ -14,12 +14,26 @@ const asaWideningObjects = `object-group service G-NEQ tcp
  port-object neq 23
 object service S-SRC
  service tcp source eq 53 destination eq 8443
+object service S-WEB
+ service tcp destination eq 8080
 object service S-NEQ
  service tcp destination neq 25
 object-group service G-SRC
  service-object tcp source eq 20 destination eq 5000
 object-group service G-NESTED
  group-object G-SRC
+object-group service G-DNS tcp-udp
+ port-object eq domain
+object-group service G-MIX
+ service-object tcp destination eq 80
+ service-object udp destination eq 53
+ service-object object S-WEB
+object-group protocol TCPUDP
+ protocol-object udp
+ protocol-object tcp
+object-group protocol VPN
+ protocol-object esp
+ protocol-object ah
 object-group icmp-type G-ICMP
  icmp-object echo
 time-range NIGHT
@@ -61,6 +75,19 @@ func TestASARuleIsExactOrFlagged(t *testing.T) {
 		{"permit object-group G-SRC any host 10.0.0.1", "[G-SRC]", true},
 		{"permit object-group G-NESTED any host 10.0.0.1", "[G-NESTED]", true},
 		{"permit tcp any host 10.0.0.1 eq 443 time-range NIGHT", "[tcp/443]", true},
+		// the protocol in front narrows a group that mixes protocols
+		{"permit tcp any host 10.0.0.1 object-group G-DNS", "[tcp/53]", false},
+		{"permit udp any host 10.0.0.1 object-group G-DNS", "[udp/53]", false},
+		{"permit tcp any host 10.0.0.1 object-group G-MIX", "[tcp/80 S-WEB]", false},
+		{"permit object-group G-DNS any host 10.0.0.1", "[G-DNS]", false},
+		{"permit udp any host 10.0.0.1 object S-WEB", "[S-WEB]", true},
+		{"permit udp any host 10.0.0.1 object-group G-NEQ", "[G-NEQ]", true},
+		{"permit tcp any host 10.0.0.1 object-group NOPE", "[NOPE]", true},
+		// a protocol group keeps its protocols and the port
+		{"permit object-group TCPUDP any host 10.0.0.1 eq domain", "[udp/53 tcp/53]", false},
+		{"permit object-group TCPUDP any host 10.0.0.1 neq 80", "[udp/1-79 udp/81-65535 tcp/1-79 tcp/81-65535]", false},
+		{"permit object-group TCPUDP any host 10.0.0.1 object-group G-DNS", "[G-DNS]", false},
+		{"permit object-group TCPUDP any host 10.0.0.1", "[udp tcp]", false},
 		{"permit tcp any host 10.0.0.1 neq no-such-port", "[tcp-neq-no-such-port]", true},
 	} {
 		x := parseOneRule(t, c.acl)
@@ -123,5 +150,55 @@ func TestPANOSPlainTCPIsNotEveryService(t *testing.T) {
 	}
 	if strings.Contains(b.String(), "rules OUT service any") || !strings.Contains(b.String(), "protocol tcp port 0-65535") {
 		t.Errorf("TCP-only rule was widened:\n%s", b.String())
+	}
+}
+
+// A tcp-udp group is two services. PAN-OS and Check Point used to write only the
+// TCP one and report the group as converted.
+func TestTCPUDPGroupKeepsBothProtocols(t *testing.T) {
+	x := parseOneRule(t, "permit object-group G-DNS any host 10.0.0.1")
+	for target, want := range map[string][]string{
+		fwir.VendorPANOS:      {"protocol tcp port 53", "protocol udp port 53"},
+		fwir.VendorCheckPoint: {"add service-tcp name \"RF_tcp_53\"", "add service-udp name \"RF_udp_53\""},
+		fwir.VendorFortiGate:  {"set tcp-portrange 53", "set udp-portrange 53"},
+	} {
+		r, err := gen.Generate(target, x, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var b strings.Builder
+		for _, f := range r.Files {
+			b.WriteString(f.Content)
+		}
+		for _, w := range want {
+			if !strings.Contains(b.String(), w) {
+				t.Errorf("%s: %q missing", target, w)
+			}
+		}
+	}
+}
+
+// ESP, AH, GRE and SCTP must not turn into "all of IP". FortiGate wrote
+// "set protocol IP" with no number, PAN-OS "service any", both as converted.
+func TestIPProtocolRulesAreNotEveryProtocol(t *testing.T) {
+	for _, c := range []struct{ acl, target, want, never string }{
+		{"permit esp any host 10.0.0.1", fwir.VendorFortiGate, "set protocol-number 50", ""},
+		{"permit object-group VPN any host 10.0.0.1", fwir.VendorFortiGate, "set protocol-number 51", ""},
+		{"permit sctp any host 10.0.0.1 eq 5000", fwir.VendorFortiGate, "set sctp-portrange 5000", "set protocol IP\n    next"},
+		{"permit esp any host 10.0.0.1", fwir.VendorCheckPoint, "ip-protocol 50 ", "ip-protocol esp"},
+		{"permit gre any host 10.0.0.1", fwir.VendorPANOS, "rules OUT application [ gre ]", "rules OUT application any"},
+		{"permit object-group VPN any host 10.0.0.1", fwir.VendorPANOS, "rules OUT application [ ipsec-esp ipsec-ah ]", "rules OUT application any"},
+	} {
+		r, err := gen.Generate(c.target, parseOneRule(t, c.acl), nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var b strings.Builder
+		for _, f := range r.Files {
+			b.WriteString(f.Content)
+		}
+		if !strings.Contains(b.String(), c.want) || c.never != "" && strings.Contains(b.String(), c.never) {
+			t.Errorf("%q to %s: want %q, never %q", c.acl, c.target, c.want, c.never)
+		}
 	}
 }

@@ -7,6 +7,9 @@ import (
 	"github.com/nizartuanku/ruleforge/fwir"
 )
 
+// panProtoApp names the App-ID for IP protocols that have no PAN-OS service.
+var panProtoApp = map[string]string{"esp": "ipsec-esp", "ah": "ipsec-ah", "gre": "gre"}
+
 // genPANOS renders one context as PAN-OS set commands. Two files ship: the
 // firewall-local form, and a Panorama form (objects+policies under a
 // device-group named after the context, network config annotated for a
@@ -271,6 +274,7 @@ func genPANOS(x *fwir.Context, m *Mapping) *Result {
 		}
 		var svcs []string
 		icmpApp := false
+		var protoApps []string
 		for _, s := range r.Services {
 			switch classifySvc(ix, s) {
 			case svcAny:
@@ -289,6 +293,11 @@ func genPANOS(x *fwir.Context, m *Mapping) *Result {
 				}
 				if hn, ok := ensureSvc(s); ok {
 					svcs = append(svcs, panQ(hn))
+				} else if app := panProtoApp[proto]; app != "" {
+					protoApps = append(protoApps, app)
+				} else {
+					status = worst(status, StPartial)
+					details = append(details, "service "+string(s)+" has no PAN-OS service — VERIFY")
 				}
 			default:
 				status = worst(status, StPartial)
@@ -307,6 +316,23 @@ func genPANOS(x *fwir.Context, m *Mapping) *Result {
 			}
 			status = worst(status, StPartial)
 			details = append(details, "ICMP service expressed as App-ID ping/icmp")
+		}
+		if len(protoApps) > 0 {
+			// a PAN-OS service is TCP, UDP or SCTP; "service any" alone would
+			// open every protocol
+			list := strings.Join(protoApps, " ")
+			switch {
+			case len(r.Apps) == 0 && !icmpApp:
+				apps = "[ " + list + " ]"
+			case len(r.Apps) == 0:
+				apps = "[ ping icmp " + list + " ]"
+			}
+			status = worst(status, StPartial)
+			d := "IP protocol expressed as App-ID " + list
+			if len(svcs) > 0 {
+				d += "; it needs a rule of its own, this one is limited to the listed services"
+			}
+			details = append(details, d+" — VERIFY")
 		}
 		action := "allow"
 		if r.Action == "deny" {

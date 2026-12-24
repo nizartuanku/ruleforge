@@ -163,6 +163,19 @@ func applyReview(x *fwir.Context, res *Result) {
 	}
 }
 
+// ipProtoNum gives the IP protocol number targets ask for. An unknown name is
+// returned as is, so the target refuses it instead of matching every protocol.
+func ipProtoNum(proto string) string {
+	if n, ok := map[string]string{
+		"icmp": "1", "igmp": "2", "ipinip": "4", "tcp": "6", "igrp": "9", "udp": "17", "gre": "47",
+		"esp": "50", "ah": "51", "icmp6": "58", "eigrp": "88", "ospf": "89", "nos": "94", "pim": "103",
+		"pcp": "108", "snp": "109", "sctp": "132",
+	}[strings.ToLower(proto)]; ok {
+		return n
+	}
+	return proto
+}
+
 // ---- naming ----
 
 var nameRules = map[string]struct {

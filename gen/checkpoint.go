@@ -173,7 +173,7 @@ func genCheckPoint(x *fwir.Context, m *Mapping) *Result {
 				l = fmt.Sprintf("mgmt_cli add service-icmp name %q icmp-type %s $S", name, s.ICMPType)
 			}
 		default:
-			l = fmt.Sprintf("mgmt_cli add service-other name %q ip-protocol %s $S", name, s.Proto)
+			l = fmt.Sprintf("mgmt_cli add service-other name %q ip-protocol %s $S", name, ipProtoNum(s.Proto))
 			status, detail = StPartial, "IP-protocol service — verify protocol number"
 		}
 		wm("%s", l)
@@ -201,8 +201,10 @@ func genCheckPoint(x *fwir.Context, m *Mapping) *Result {
 			wm("mgmt_cli add service-udp name %q port %s $S", name, orDef(port, "1-65535"))
 		case "icmp":
 			wm("mgmt_cli add service-icmp name %q $S", name)
+		case "sctp":
+			wm("mgmt_cli add service-sctp name %q port %s $S", name, orDef(port, "1-65535"))
 		default:
-			wm("mgmt_cli add service-other name %q ip-protocol %s $S", name, proto)
+			wm("mgmt_cli add service-other name %q ip-protocol %s $S", name, ipProtoNum(proto))
 		}
 		return name, true
 	}

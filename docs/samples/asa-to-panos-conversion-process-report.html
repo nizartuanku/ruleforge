@@ -27,7 +27,7 @@ pre{background:#f6f8fb;border:1px solid var(--line);border-radius:8px;padding:10
 footer{margin-top:44px;color:var(--mut);font-size:12.5px;border-top:1px solid var(--line);padding-top:12px}
 @media print{body{padding:0}} details summary{cursor:pointer;color:var(--accent)}
 .free{color:var(--mut);font-size:12px;letter-spacing:.05em;text-transform:uppercase}
-</style></head><body><h1>Conversion Process Report</h1><p class="sub">Cisco ASA → Palo Alto PAN-OS · job SAMPLE-0001 · host lab-edge-fw01 · generated 2026-08-27 10:00 UTC · RuleForge</p><div class="kpis">
+</style></head><body><h1>Conversion Process Report</h1><p class="sub">Cisco ASA → Palo Alto PAN-OS · job SAMPLE-0001 · host lab-edge-fw01 · generated 2026-12-24 08:00 UTC · RuleForge</p><div class="kpis">
 <div class="kpi"><b>130</b><span>converted</span></div>
 <div class="kpi"><b>6</b><span>partial</span></div>
 <div class="kpi"><b>10</b><span>manual review</span></div>
@@ -55,14 +55,14 @@ set rulebase security rules outside_access_in to any
 set rulebase security rules outside_access_in source any
 set rulebase security rules outside_access_in destination GRP-DMZ-WEB
 set rulebase security rules outside_access_in application any
-set rulebase security rules outside_access_in service any
+set rulebase security rules outside_access_in service [ GRP-SVC-WEB ]
 set rulebase security rules outside_access_in action allow
 set rulebase security rules outside_access_in description &#34;Public web servers&#34;</pre></details></td></tr><tr><td><code>outside_access_in</code></td><td><span class="badge b-converted">converted</span></td><td><details><summary>output</summary><pre>set rulebase security rules outside_access_in_2 from outside
 set rulebase security rules outside_access_in_2 to any
 set rulebase security rules outside_access_in_2 source any
 set rulebase security rules outside_access_in_2 destination SRV-MAIL01
 set rulebase security rules outside_access_in_2 application any
-set rulebase security rules outside_access_in_2 service any
+set rulebase security rules outside_access_in_2 service [ GRP-SVC-MAIL ]
 set rulebase security rules outside_access_in_2 action allow
 set rulebase security rules outside_access_in_2 description &#34;Inbound mail&#34;</pre></details></td></tr><tr><td><code>outside_access_in</code></td><td><span class="badge b-converted">converted</span></td><td><details><summary>output</summary><pre>set rulebase security rules outside_access_in_3 from outside
 set rulebase security rules outside_access_in_3 to any
@@ -71,11 +71,11 @@ set rulebase security rules outside_access_in_3 destination SRV-SFTP01
 set rulebase security rules outside_access_in_3 application any
 set rulebase security rules outside_access_in_3 service [ RF-tcp-22 ]
 set rulebase security rules outside_access_in_3 action allow
-set rulebase security rules outside_access_in_3 description &#34;Partner SFTP&#34;</pre></details></td></tr><tr><td><code>outside_access_in</code></td><td><span class="badge b-partial">partial</span></td><td>service GRP-PROTO-VPN unresolved — left as any, VERIFY<details><summary>output</summary><pre>set rulebase security rules outside_access_in_4 from outside
+set rulebase security rules outside_access_in_3 description &#34;Partner SFTP&#34;</pre></details></td></tr><tr><td><code>outside_access_in</code></td><td><span class="badge b-partial">partial</span></td><td>IP protocol expressed as App-ID ipsec-esp ipsec-ah — VERIFY<details><summary>output</summary><pre>set rulebase security rules outside_access_in_4 from outside
 set rulebase security rules outside_access_in_4 to any
 set rulebase security rules outside_access_in_4 source SRV-VPN-CONC
 set rulebase security rules outside_access_in_4 destination any
-set rulebase security rules outside_access_in_4 application any
+set rulebase security rules outside_access_in_4 application [ ipsec-esp ipsec-ah ]
 set rulebase security rules outside_access_in_4 service any
 set rulebase security rules outside_access_in_4 action allow
 set rulebase security rules outside_access_in_4 description &#34;Site-to-site VPN peers&#34;</pre></details></td></tr><tr><td><code>outside_access_in</code></td><td><span class="badge b-converted">converted</span></td><td><details><summary>output</summary><pre>set rulebase security rules outside_access_in_5 from outside
@@ -89,8 +89,8 @@ set rulebase security rules outside_access_in_6 to any
 set rulebase security rules outside_access_in_6 source GRP-BRANCHES
 set rulebase security rules outside_access_in_6 destination SRV-VPN-CONC
 set rulebase security rules outside_access_in_6 application any
-set rulebase security rules outside_access_in_6 service any
-set rulebase security rules outside_access_in_6 action allow</pre></details></td></tr><tr><td><code>outside_access_in</code></td><td><span class="badge b-partial">partial</span></td><td>ICMP service expressed as App-ID ping/icmp<details><summary>output</summary><pre>set rulebase security rules outside_access_in_7 from outside
+set rulebase security rules outside_access_in_6 service [ UDP-4500 ]
+set rulebase security rules outside_access_in_6 action allow</pre></details></td></tr><tr><td><code>outside_access_in</code></td><td><span class="badge b-partial">partial</span></td><td>ICMP service expressed as App-ID ping/icmp; ICMP type group &#34;GRP-ICMP-OK&#34; is not kept; the converted rule matches every ICMP type — VERIFY<details><summary>output</summary><pre>set rulebase security rules outside_access_in_7 from outside
 set rulebase security rules outside_access_in_7 to any
 set rulebase security rules outside_access_in_7 source any
 set rulebase security rules outside_access_in_7 destination any
@@ -142,14 +142,14 @@ set rulebase security rules inside_access_in_6 to any
 set rulebase security rules inside_access_in_6 source RANGE-VDI-POOL
 set rulebase security rules inside_access_in_6 destination GRP-ERP
 set rulebase security rules inside_access_in_6 application any
-set rulebase security rules inside_access_in_6 service any
+set rulebase security rules inside_access_in_6 service [ TCP-1521 ]
 set rulebase security rules inside_access_in_6 action allow
 set rulebase security rules inside_access_in_6 description &#34;VDI to ERP database&#34;</pre></details></td></tr><tr><td><code>inside_access_in</code></td><td><span class="badge b-converted">converted</span></td><td><details><summary>output</summary><pre>set rulebase security rules inside_access_in_7 from inside
 set rulebase security rules inside_access_in_7 to any
 set rulebase security rules inside_access_in_7 source NET-CORP
 set rulebase security rules inside_access_in_7 destination SRV-PROXY01
 set rulebase security rules inside_access_in_7 application any
-set rulebase security rules inside_access_in_7 service any
+set rulebase security rules inside_access_in_7 service [ TCP-8080 ]
 set rulebase security rules inside_access_in_7 action allow
 set rulebase security rules inside_access_in_7 description &#34;Web proxy&#34;</pre></details></td></tr><tr><td><code>inside_access_in</code></td><td><span class="badge b-converted">converted</span></td><td><details><summary>output</summary><pre>set rulebase security rules inside_access_in_8 from inside
 set rulebase security rules inside_access_in_8 to any
@@ -176,13 +176,13 @@ set rulebase security rules inside_access_in_11 to any
 set rulebase security rules inside_access_in_11 source NET-CORP
 set rulebase security rules inside_access_in_11 destination GRP-DMZ-WEB
 set rulebase security rules inside_access_in_11 application any
-set rulebase security rules inside_access_in_11 service any
+set rulebase security rules inside_access_in_11 service [ GRP-SVC-WEB ]
 set rulebase security rules inside_access_in_11 action allow</pre></details></td></tr><tr><td><code>inside_access_in</code></td><td><span class="badge b-converted">converted</span></td><td><details><summary>output</summary><pre>set rulebase security rules inside_access_in_12 from inside
 set rulebase security rules inside_access_in_12 to any
 set rulebase security rules inside_access_in_12 source NET-CORP
 set rulebase security rules inside_access_in_12 destination SRV-BACKUP01
 set rulebase security rules inside_access_in_12 application any
-set rulebase security rules inside_access_in_12 service any
+set rulebase security rules inside_access_in_12 service [ TCP-9997 ]
 set rulebase security rules inside_access_in_12 action allow
 set rulebase security rules inside_access_in_12 description &#34;Backup agent&#34;</pre></details></td></tr><tr><td><code>inside_access_in</code></td><td><span class="badge b-converted">converted</span></td><td><details><summary>output</summary><pre>set rulebase security rules inside_access_in_13 from inside
 set rulebase security rules inside_access_in_13 to any
@@ -195,7 +195,7 @@ set rulebase security rules inside_access_in_14 to any
 set rulebase security rules inside_access_in_14 source GRP-MGMT-STATIONS
 set rulebase security rules inside_access_in_14 destination any
 set rulebase security rules inside_access_in_14 application any
-set rulebase security rules inside_access_in_14 service any
+set rulebase security rules inside_access_in_14 service [ GRP-SVC-MGMT ]
 set rulebase security rules inside_access_in_14 action allow
 set rulebase security rules inside_access_in_14 description &#34;Jump host access&#34;</pre></details></td></tr><tr><td><code>inside_access_in</code></td><td><span class="badge b-converted">converted</span></td><td><details><summary>output</summary><pre>set rulebase security rules inside_access_in_15 from inside
 set rulebase security rules inside_access_in_15 to any
@@ -216,7 +216,7 @@ set rulebase security rules dmz_access_in to any
 set rulebase security rules dmz_access_in source GRP-DMZ-WEB
 set rulebase security rules dmz_access_in destination GRP-ERP
 set rulebase security rules dmz_access_in application any
-set rulebase security rules dmz_access_in service any
+set rulebase security rules dmz_access_in service [ TCP-8443 ]
 set rulebase security rules dmz_access_in action allow
 set rulebase security rules dmz_access_in description &#34;Web tier to app tier&#34;</pre></details></td></tr><tr><td><code>dmz_access_in</code></td><td><span class="badge b-converted">converted</span></td><td><details><summary>output</summary><pre>set rulebase security rules dmz_access_in_2 from dmz
 set rulebase security rules dmz_access_in_2 to any
@@ -229,7 +229,7 @@ set rulebase security rules dmz_access_in_3 to any
 set rulebase security rules dmz_access_in_3 source SRV-MAIL01
 set rulebase security rules dmz_access_in_3 destination any
 set rulebase security rules dmz_access_in_3 application any
-set rulebase security rules dmz_access_in_3 service any
+set rulebase security rules dmz_access_in_3 service [ GRP-SVC-MAIL ]
 set rulebase security rules dmz_access_in_3 action allow
 set rulebase security rules dmz_access_in_3 description &#34;Outbound SMTP relay&#34;</pre></details></td></tr><tr><td><code>dmz_access_in</code></td><td><span class="badge b-converted">converted</span></td><td><details><summary>output</summary><pre>set rulebase security rules dmz_access_in_4 from dmz
 set rulebase security rules dmz_access_in_4 to any
@@ -272,7 +272,7 @@ set rulebase security rules guest_access_in_3 to any
 set rulebase security rules guest_access_in_3 source NET-GUEST
 set rulebase security rules guest_access_in_3 destination any
 set rulebase security rules guest_access_in_3 application any
-set rulebase security rules guest_access_in_3 service any
+set rulebase security rules guest_access_in_3 service [ GRP-SVC-WEB ]
 set rulebase security rules guest_access_in_3 action allow</pre></details></td></tr><tr><td><code>guest_access_in</code></td><td><span class="badge b-converted">converted</span></td><td><details><summary>output</summary><pre>set rulebase security rules guest_access_in_4 from guest
 set rulebase security rules guest_access_in_4 to any
 set rulebase security rules guest_access_in_4 source any
@@ -284,20 +284,20 @@ set rulebase security rules voice_access_in to any
 set rulebase security rules voice_access_in source NET-VOICE
 set rulebase security rules voice_access_in destination PBX-CORE
 set rulebase security rules voice_access_in application any
-set rulebase security rules voice_access_in service any
+set rulebase security rules voice_access_in service [ UDP-5060 ]
 set rulebase security rules voice_access_in action allow
 set rulebase security rules voice_access_in description &#34;SIP signalling&#34;</pre></details></td></tr><tr><td><code>voice_access_in</code></td><td><span class="badge b-converted">converted</span></td><td><details><summary>output</summary><pre>set rulebase security rules voice_access_in_2 from voice
 set rulebase security rules voice_access_in_2 to any
 set rulebase security rules voice_access_in_2 source NET-VOICE
 set rulebase security rules voice_access_in_2 destination PBX-CORE
 set rulebase security rules voice_access_in_2 application any
-set rulebase security rules voice_access_in_2 service any
+set rulebase security rules voice_access_in_2 service [ TCP-5061 ]
 set rulebase security rules voice_access_in_2 action allow</pre></details></td></tr><tr><td><code>voice_access_in</code></td><td><span class="badge b-converted">converted</span></td><td><details><summary>output</summary><pre>set rulebase security rules voice_access_in_3 from voice
 set rulebase security rules voice_access_in_3 to any
 set rulebase security rules voice_access_in_3 source NET-VOICE
 set rulebase security rules voice_access_in_3 destination PBX-MEDIA
 set rulebase security rules voice_access_in_3 application any
-set rulebase security rules voice_access_in_3 service any
+set rulebase security rules voice_access_in_3 service [ RANGE-RTP ]
 set rulebase security rules voice_access_in_3 action allow
 set rulebase security rules voice_access_in_3 description &#34;RTP media&#34;</pre></details></td></tr><tr><td><code>voice_access_in</code></td><td><span class="badge b-converted">converted</span></td><td><details><summary>output</summary><pre>set rulebase security rules voice_access_in_4 from voice
 set rulebase security rules voice_access_in_4 to any
@@ -317,7 +317,7 @@ set rulebase security rules mgmt_access_in to any
 set rulebase security rules mgmt_access_in source GRP-MGMT-STATIONS
 set rulebase security rules mgmt_access_in destination any
 set rulebase security rules mgmt_access_in application any
-set rulebase security rules mgmt_access_in service any
+set rulebase security rules mgmt_access_in service [ GRP-SVC-MGMT ]
 set rulebase security rules mgmt_access_in action allow</pre></details></td></tr><tr><td><code>mgmt_access_in</code></td><td><span class="badge b-converted">converted</span></td><td><details><summary>output</summary><pre>set rulebase security rules mgmt_access_in_2 from mgmt
 set rulebase security rules mgmt_access_in_2 to any
 set rulebase security rules mgmt_access_in_2 source NET-MGMT
@@ -406,4 +406,4 @@ protocol esp encryption aes-256
 protocol esp integrity sha-256</pre></details><details><summary>[vpn] map OUTSIDE-MAP 10 match address VPN-MUC — crypto configuration</summary><pre>crypto map OUTSIDE-MAP 10 match address VPN-MUC</pre></details><details><summary>[vpn] map OUTSIDE-MAP 10 set peer 203.0.113.10 — crypto configuration</summary><pre>crypto map OUTSIDE-MAP 10 set peer 203.0.113.10</pre></details><details><summary>[vpn] map OUTSIDE-MAP 10 set ikev2 ipsec-proposal AES256-SHA256 — crypto configuration</summary><pre>crypto map OUTSIDE-MAP 10 set ikev2 ipsec-proposal AES256-SHA256</pre></details><details><summary>[vpn] map OUTSIDE-MAP interface outside — crypto configuration</summary><pre>crypto map OUTSIDE-MAP interface outside</pre></details><details><summary>[certificate] ca trustpoint ASDM-TrustPoint-0 — PKI trustpoint/certificate</summary><pre>crypto ca trustpoint ASDM-TrustPoint-0
 enrollment self
 subject-name CN=lab-edge-fw01</pre></details><details><summary>[other] BUSINESS-HOURS — time-range (schedule)</summary><pre>time-range BUSINESS-HOURS
-periodic weekdays 07:00 to 19:00</pre></details><footer>RuleForge — multivendor firewall migration. This report lists every source element and its conversion outcome; nothing was silently dropped.</footer></body></html>
+periodic weekdays 07:00 to 19:00</pre></details><footer>RuleForge — multivendor firewall migration. This report lists every source element and its conversion outcome; nothing was silently dropped — rows beyond the on-page limit are counted here and exported in full, never hidden without a trace.</footer></body></html>

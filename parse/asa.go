@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"net"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -122,6 +123,7 @@ func parseASAContext(name, text string) (*fwir.Context, string, string) {
 	bridgeMembers := map[int][]string{}     // bridge-group → member iface names
 	channelMembers := map[string][]string{} // Port-channelN → members
 	timeRanges := map[string]bool{}
+	svcs := newASASvcIndex() // service and protocol groups seen so far
 
 	i := 0
 	for i < len(lines) {
@@ -155,11 +157,15 @@ func parseASAContext(name, text string) (*fwir.Context, string, string) {
 			body, next := collectIndentedASA(lines, i)
 			i = next
 			parseASAObjectService(x, toks[2], body)
+			if n := len(x.Objects.Services); n > 0 && x.Objects.Services[n-1].Name == toks[2] {
+				svcs.obj[toks[2]] = strings.ToLower(x.Objects.Services[n-1].Proto)
+			}
 
 		case toks[0] == "object-group" && len(toks) >= 3:
 			body, next := collectIndentedASA(lines, i)
 			i = next
 			parseASAObjectGroup(x, toks, body, trim)
+			svcs.add(x, toks, body)
 
 		case toks[0] == "name" && len(toks) >= 3 && net.ParseIP(toks[1]) != nil:
 			// legacy: name 10.1.1.5 dbserver → a host object
@@ -171,7 +177,7 @@ func parseASAContext(name, text string) (*fwir.Context, string, string) {
 			aclRemark[toks[1]] = joinFrom(toks, 3)
 
 		case toks[0] == "access-list":
-			if r, ok := parseASAACL(toks, trim); ok {
+			if r, ok := parseASAACL(toks, trim, svcs); ok {
 				r.Desc = aclRemark[toks[1]]
 				delete(aclRemark, toks[1])
 				x.Rules = append(x.Rules, r)
@@ -661,6 +667,7 @@ func parseASAObjectGroup(x *fwir.Context, toks []string, body []string, header s
 				g.Desc = joinFrom(t, 1)
 			}
 		}
+		g.Members = splitTCPUDP(g.Members)
 		x.Objects.SvcGroups = append(x.Objects.SvcGroups, g)
 		_ = n
 	case "protocol", "icmp-type":
@@ -668,6 +675,21 @@ func parseASAObjectGroup(x *fwir.Context, toks []string, body []string, header s
 	default:
 		x.Unparsed = append(x.Unparsed, header)
 	}
+}
+
+// splitTCPUDP writes a tcp-udp member as one TCP and one UDP member. No target
+// has a single service for both, and PAN-OS and Check Point kept only TCP.
+func splitTCPUDP(members []string) []string {
+	var out []string
+	for _, m := range members {
+		if m == "tcp-udp" || strings.HasPrefix(m, "tcp-udp/") {
+			rest := strings.TrimPrefix(m, "tcp-udp")
+			out = append(out, "tcp"+rest, "udp"+rest)
+			continue
+		}
+		out = append(out, m)
+	}
+	return out
 }
 
 // svcExcept writes "every port but this one" as the ranges around it, which is
@@ -689,8 +711,77 @@ func svcExcept(proto, port string) []string {
 	return out
 }
 
+// asaSvcIndex is what an access-list entry needs to know about the groups
+// defined above it: the members of service groups, and of protocol groups.
+type asaSvcIndex struct {
+	svc   map[string][]string // service group → members
+	obj   map[string]string   // service object → protocol
+	proto map[string][]string // protocol group → protocols
+	wide  map[string]bool     // service groups that lost a condition; kept by name so the rule is flagged
+}
+
+func newASASvcIndex() asaSvcIndex {
+	return asaSvcIndex{svc: map[string][]string{}, obj: map[string]string{}, proto: map[string][]string{}, wide: map[string]bool{}}
+}
+
+func (ix asaSvcIndex) add(x *fwir.Context, toks []string, body []string) {
+	name := tok(toks, 2)
+	switch tok(toks, 1) {
+	case "service":
+		if n := len(x.Objects.SvcGroups); n > 0 && x.Objects.SvcGroups[n-1].Name == name {
+			ix.svc[name] = x.Objects.SvcGroups[n-1].Members
+			ix.wide[name] = len(x.Objects.SvcGroups[n-1].Review) > 0
+		}
+	case "protocol":
+		var ps []string
+		for _, b := range body {
+			t := fields(b)
+			switch tok(t, 0) {
+			case "protocol-object":
+				ps = append(ps, tok(t, 1))
+			case "group-object":
+				ps = append(ps, ix.proto[tok(t, 1)]...)
+			}
+		}
+		ix.proto[name] = ps
+	}
+}
+
+// only returns the members of a service group that belong to one of protos.
+// all is true when that is the whole group. ok is false when the group, or the
+// protocol of a member, is not known.
+func (ix asaSvcIndex) only(name string, protos []string, depth int) (keep []string, all, ok bool) {
+	members, known := ix.svc[name]
+	if !known || ix.wide[name] || depth > 20 {
+		return nil, false, false
+	}
+	all = true
+	for _, m := range members {
+		if _, nested := ix.svc[m]; nested {
+			k, a, o := ix.only(m, protos, depth+1)
+			if !o {
+				return nil, false, false
+			}
+			keep, all = append(keep, k...), all && a
+			continue
+		}
+		pr, _, lit := fwir.SvcRef(m).SplitSvcLiteral()
+		if !lit {
+			if pr = ix.obj[m]; pr == "" {
+				return nil, false, false
+			}
+		}
+		if slices.Contains(protos, pr) {
+			keep = append(keep, m)
+		} else {
+			all = false
+		}
+	}
+	return keep, all, true
+}
+
 // parseASAACL parses one extended access-list entry into an IR rule.
-func parseASAACL(toks []string, raw string) (fwir.Rule, bool) {
+func parseASAACL(toks []string, raw string, svcs asaSvcIndex) (fwir.Rule, bool) {
 	r := fwir.Rule{Enabled: true, Raw: raw, Name: toks[1]}
 	i := 2
 	if tok(toks, i) == "extended" || tok(toks, i) == "standard" {
@@ -735,19 +826,51 @@ func parseASAACL(toks []string, raw string) (fwir.Rule, bool) {
 		return r, false
 	}
 	i = di
+	portAt := i
 	dstPort, i3 := parseASAACLPort(toks, i)
-	var except []string
-	if tok(toks, i) == "neq" {
+	var except []string // literal services that replace proto + port
+	if tok(toks, i) == "neq" && svcProto != "" {
 		except = svcExcept(svcProto, tok(toks, i+1))
 	}
 	i = i3
 	// "permit tcp any host X object-group PORTS" (or "object SVC"): the ports
 	// are a named service after the destination. It narrows the rule, so losing
 	// it would open every port of the protocol.
-	if dstPort == "" && svcNamed == "" && svcProto != "icmp" && svcProto != "icmp6" &&
+	// The protocol in front still applies: "permit tcp ... object-group DNS" does
+	// not open UDP when DNS is a tcp-udp group.
+	protos := []string{svcProto}
+	if pg := svcs.proto[svcNamed]; len(pg) > 0 { // object-group protocol TCPUDP
+		protos, svcNamed = pg, ""
+	}
+	portless := dstPort == "" && len(except) == 0
+	if portless && svcNamed == "" && svcProto != "icmp" && svcProto != "icmp6" &&
 		(tok(toks, i) == "object-group" || tok(toks, i) == "object") {
 		svcNamed = tok(toks, i+1)
 		i += 2
+		if pr := svcs.obj[svcNamed]; pr != "" && !slices.Contains(protos, pr) {
+			r.Review = append(r.Review, "service object \""+svcNamed+"\" is "+pr+", the rule is "+strings.Join(protos, " or "))
+		}
+		if keep, all, ok := svcs.only(svcNamed, protos, 0); ok && !all {
+			if len(keep) == 0 {
+				r.Review = append(r.Review, "service group \""+svcNamed+"\" has no "+strings.Join(protos, " or ")+" member")
+			} else {
+				svcNamed, except = "", keep
+			}
+		}
+	} else if svcProto == "" && svcNamed == "" { // protocol group, with or without a port
+		for _, p := range protos {
+			switch {
+			case tok(toks, portAt) == "neq":
+				except = append(except, svcExcept(p, tok(toks, portAt+1))...)
+			case p == "ip" && dstPort == "":
+				svcProto, except = "ip", nil
+			default:
+				except = append(except, string(fwir.SvcLiteral(p, dstPort)))
+			}
+			if svcProto == "ip" {
+				break
+			}
+		}
 	}
 	// trailing: icmp type, log, inactive, time-range
 	for i < len(toks) {

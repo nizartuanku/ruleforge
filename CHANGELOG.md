@@ -2,10 +2,16 @@
 
 ## Unreleased
 
+## 0.1.8 — 2026-12-24
+
 ### Fixed
 - **Cisco ASA and FTD sources: ports named after the destination are kept.** In `permit tcp any object MAIL object-group MAIL-PORTS` the group (or `object SVC`) was dropped and the converted rule allowed every port, reported as converted. This affected every release up to 0.1.7. **If you deployed rules converted from ASA or FTD by an earlier release, convert again and compare the service of each rule.**
 - FortiGate targets: service groups keep literal members such as `tcp/587`; they could be written with some or no members.
 - `neq` on a port is written as the two exact ranges around it, in rules and in service groups, instead of every port.
+- `object-group protocol` in front of a rule (the `TCPUDP` group ASDM writes) keeps its protocols and the port: `permit object-group TCPUDP any any eq 53` is TCP 53 and UDP 53. It was written as every service, marked *partial*.
+- A `tcp-udp` service group keeps both protocols on every target. PAN-OS and Check Point got the TCP half only, reported as converted.
+- `permit tcp ... object-group G` uses only the TCP members when `G` mixes protocols, as the ASA does.
+- Rules for one IP protocol stay that protocol. For `permit esp`, `ah`, `gre` and `sctp`, FortiGate got a service matching all of IP, and PAN-OS `service any` with `application any`, both reported as converted. FortiGate and Check Point now get the protocol number. PAN-OS gets the App-ID (`ipsec-esp`, `ipsec-ah`, `gre`), marked *partial*.
 - PAN-OS targets: a rule for all of TCP or UDP uses a service with all TCP or UDP ports, not `service any`, which also allowed the other protocols.
 
 ### Changed

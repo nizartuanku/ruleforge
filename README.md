@@ -14,7 +14,8 @@ Every vendor's migration tool converts one direction: into that vendor. Cisco's 
 
 > **Converted a Cisco ASA or FTD configuration with 0.1.7 or earlier? Convert it again before you deploy.**
 > Those releases dropped ports written as an object after the destination, so the converted rule allowed every
-> port and was reported as converted. Fixed in 0.1.8. Source ports, ICMP types and `time-range` are still not
+> port and was reported as converted. Rules for ESP, AH, GRE or SCTP could open every IP protocol on PAN-OS and
+> FortiGate. Both are fixed in 0.1.8. Source ports, ICMP types and `time-range` are still not
 > carried over; those rules are now marked *partial* with the condition that was lost.
 
 ## The pipeline
