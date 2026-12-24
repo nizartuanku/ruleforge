@@ -2,8 +2,14 @@
 
 ## Unreleased
 
-- Docs: the README now warns about a known issue in every release up to 0.1.7. For Cisco ASA and FTD sources, a service object or service group written after the destination is lost, and the converted rule allows every port. FortiGate service groups can also lose members.
-- Docs: the same README note now also lists source ports, `neq`, ICMP types and `time-range` in Cisco ASA and FTD rules, and PAN-OS `service any` for a plain `permit tcp`. They widen the converted rule without a mark in every release up to 0.1.7.
+### Fixed
+- **Cisco ASA and FTD sources: ports named after the destination are kept.** In `permit tcp any object MAIL object-group MAIL-PORTS` the group (or `object SVC`) was dropped and the converted rule allowed every port, reported as converted. This affected every release up to 0.1.7. **If you deployed rules converted from ASA or FTD by an earlier release, convert again and compare the service of each rule.**
+- FortiGate targets: service groups keep literal members such as `tcp/587`; they could be written with some or no members.
+- `neq` on a port is written as the two exact ranges around it, in rules and in service groups, instead of every port.
+- PAN-OS targets: a rule for all of TCP or UDP uses a service with all TCP or UDP ports, not `service any`, which also allowed the other protocols.
+
+### Changed
+- **A rule wider than its source is no longer reported as converted.** Source ports, ICMP types, `time-range` and keywords RuleForge does not understand still have no place in the converted rule, but the rule is now marked *partial* with the exact condition that was lost, on every target. Service objects and groups that lose a condition are marked the same way, and so is every rule that uses them. Expect more *partial* items than in 0.1.7 for the same configuration.
 
 ## 0.1.7 — 2026-12-23
 
