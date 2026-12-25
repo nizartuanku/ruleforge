@@ -1,4 +1,4 @@
-ruleforge
+/ruleforge
 *.db
 *.key
 dist/
