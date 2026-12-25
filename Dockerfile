@@ -11,9 +11,9 @@ COPY . .
 # CGO is required by the mattn/go-sqlite3 driver (see go.mod).
 # ISSUER_PUBKEY empty => every licence key invalid => permanent free edition.
 ARG ISSUER_PUBKEY=""
-ARG VERSION=0.1.0
+# The version comes from the source, so an image reports the release it was built from.
 RUN CGO_ENABLED=1 go build -trimpath \
-    -ldflags "-s -w -X main.issuerPublicKeyB64=${ISSUER_PUBKEY} -X main.version=${VERSION}" \
+    -ldflags "-s -w -X main.issuerPublicKeyB64=${ISSUER_PUBKEY}" \
     -o /out/ruleforge ./cmd/ruleforge
 
 FROM debian:bookworm-slim

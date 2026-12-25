@@ -33,6 +33,9 @@ jobs:
         with:
           go-version-file: go.mod
 
+      - name: Source version matches the tag
+        run: grep -qxF "var version = \"${GITHUB_REF_NAME#v}\"" cmd/ruleforge/main.go
+
       - name: Test
         run: go vet ./... && go test -race -count=1 ./...
 

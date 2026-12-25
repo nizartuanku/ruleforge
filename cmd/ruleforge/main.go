@@ -28,8 +28,10 @@ import (
 	"github.com/nizartuanku/ruleforge/webui"
 )
 
-// version is stamped by the release process.
-var version = "0.1.0"
+// version is the release this source belongs to. It is raised in the release
+// commit, and TestVersionMatchesChangelog fails if that is forgotten. The
+// release workflow also stamps it from the tag.
+var version = "0.1.8"
 
 // issuerPublicKeyB64 is baked in at build time by the release process.
 // Empty → every key invalid → permanent free edition (this open-source build).

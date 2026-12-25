@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### Fixed
+- Docker images and binaries built from source report the real version. They said `0.1.0` whatever release they were built from; only the published release archives were right.
+
 ## 0.1.8 — 2026-12-24
 
 ### Fixed
